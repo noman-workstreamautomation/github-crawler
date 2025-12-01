@@ -1,0 +1,38 @@
+{
+  "name": "github-crawler",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "setup-postgres": "tsx scripts/setup-postgres.ts",
+    "crawl-stars": "tsx scripts/crawl-stars.ts",
+    "export-data": "tsx scripts/export-data.ts",
+    "dev": "tsx src/index.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/noman-workstreamautomation/github-crawler.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/noman-workstreamautomation/github-crawler/issues"
+  },
+  "homepage": "https://github.com/noman-workstreamautomation/github-crawler#readme",
+  "description": "",
+  "dependencies": {
+    "@octokit/graphql": "^9.0.3",
+    "dotenv": "^17.2.3",
+    "pg": "^8.16.3",
+    "pg-format": "^1.0.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/pg": "^8.15.6",
+    "@types/pg-format": "^1.0.5",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}
