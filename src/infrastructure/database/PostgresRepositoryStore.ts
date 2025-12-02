@@ -1,87 +1,106 @@
-import pg from 'pg';
+import pkg from 'pg';
+const { Pool } = pkg;
 import format from 'pg-format';
 import { IRepositoryStore } from '../../domain/interfaces/IRepositoryStore.js';
 import { Repository } from '../../domain/entities/Repository.js';
 
-const { Pool } = pg;
-
+/**
+ * PostgreSQL implementation of repository storage.
+ * Uses connection pooling and batch operations for efficiency.
+ */
 export class PostgresRepositoryStore implements IRepositoryStore {
-  private pool: pg.Pool;
+  private readonly pool: pkg.Pool;
+  private readonly batchSize = 500;
 
-  constructor(databaseUrl: string) {
-    this.pool = new Pool({ connectionString: databaseUrl });
+  constructor(connectionString: string) {
+    this.pool = new Pool({
+      connectionString,
+      max: 20, // Connection pool size
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 2000,
+    });
   }
 
   async upsertRepositories(repositories: Repository[]): Promise<void> {
-    if (repositories.length === 0) return;
+    if (repositories.length === 0) {
+      return;
+    }
 
-    try {
-      const values = repositories.map((repo) => [
-        repo. databaseId,
-        repo.name,
-        repo.owner,
-        repo.stars,
-        repo.createdAt,
-        repo.updatedAt,
-        repo.lastCrawledAt,
-      ]);
-
-      const query = format(
-        `
-        INSERT INTO repositories (id, name, owner, stars, created_at, updated_at, last_crawled_at)
-        VALUES %L
-        ON CONFLICT (id) DO UPDATE SET
-          stars = EXCLUDED.stars,
-          updated_at = EXCLUDED.updated_at,
-          last_crawled_at = EXCLUDED.last_crawled_at
-        `,
-        values
-      );
-
-      await this.pool.query(query);
-      console.log(`[Database] Upserted ${repositories. length} repositories`);
-    } catch (error) {
-      console.error('[Database] Error upserting repositories:', error);
-      throw error;
+    // Process in batches to avoid query size limits
+    for (let i = 0; i < repositories.length; i += this.batchSize) {
+      const batch = repositories.slice(i, i + this.batchSize);
+      await this.upsertBatch(batch);
     }
   }
 
-  async getRepositoryCount(): Promise<number> {
+  private async upsertBatch(batch: Repository[]): Promise<void> {
+    const values = batch.map(repo => [
+      repo.databaseId,
+      repo.name,
+      repo.owner,
+      repo.stars,
+      repo.createdAt,
+      repo.updatedAt,
+      repo.lastCrawledAt,
+    ]);
+
+    const query = format(
+      `
+      INSERT INTO repositories (
+        id, name, owner, stars, created_at, updated_at, last_crawled_at
+      )
+      VALUES %L
+      ON CONFLICT (id) DO UPDATE SET
+        stars = EXCLUDED.stars,
+        updated_at = EXCLUDED.updated_at,
+        last_crawled_at = EXCLUDED.last_crawled_at
+      `,
+      values
+    );
+
     try {
-      const result = await this.pool.query('SELECT COUNT(*) as count FROM repositories');
-      return parseInt(result.rows[0].count, 10);
+      await this.pool.query(query);
     } catch (error) {
-      console.error('[Database] Error getting repository count:', error);
+      console.error(`[Database] Failed to upsert batch of ${batch.length} repositories:`, error);
       throw error;
     }
   }
 
   async getAllRepositories(): Promise<Repository[]> {
-    try {
-      const result = await this.pool. query(`
-        SELECT id, name, owner, stars, created_at, updated_at, last_crawled_at
-        FROM repositories
-        ORDER BY stars DESC
-      `);
+    const result = await this.pool.query<{
+      id: number;
+      name: string;
+      owner: string;
+      stars: number;
+      created_at: Date;
+      updated_at: Date;
+      last_crawled_at: Date;
+    }>(`
+      SELECT id, name, owner, stars, created_at, updated_at, last_crawled_at
+      FROM repositories
+      ORDER BY stars DESC
+    `);
 
-      return result.rows.map((row) => ({
-        id: row.id. toString(),
-        databaseId: parseInt(row.id, 10),
-        name: row.name,
-        owner: row.owner,
-        stars: row.stars,
-        createdAt: row.created_at,
-        updatedAt: row.updated_at,
-        lastCrawledAt: row.last_crawled_at,
-      }));
-    } catch (error) {
-      console.error('[Database] Error getting all repositories:', error);
-      throw error;
-    }
+    return result.rows.map(row => ({
+      id: row.id.toString(),
+      databaseId: row.id,
+      name: row.name,
+      owner: row.owner,
+      stars: row.stars,
+      createdAt: new Date(row.created_at),
+      updatedAt: new Date(row.updated_at),
+      lastCrawledAt: new Date(row.last_crawled_at),
+    }));
+  }
+
+  async getRepositoryCount(): Promise<number> {
+    const result = await this.pool.query<{ count: string }>(
+      'SELECT COUNT(*) as count FROM repositories'
+    );
+    return parseInt(result.rows[0].count, 10);
   }
 
   async close(): Promise<void> {
     await this.pool.end();
-    console.log('[Database] Connection pool closed');
   }
 }

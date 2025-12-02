@@ -1,3 +1,7 @@
+/**
+ * Domain entity representing a GitHub repository. 
+ * Immutable by design - all properties are readonly.
+ */
 export interface Repository {
   readonly id: string;
   readonly databaseId: number;

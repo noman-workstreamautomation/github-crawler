@@ -3,8 +3,11 @@ import { runMigrations } from '../src/infrastructure/database/migrations.js';
 
 dotenv.config();
 
-async function main() {
-  const databaseUrl = process.env. DATABASE_URL;
+/**
+ * Script to set up the PostgreSQL database schema.
+ */
+async function main(): Promise<void> {
+  const databaseUrl = process.env.DATABASE_URL;
 
   if (!databaseUrl) {
     console.error('❌ DATABASE_URL environment variable is required');
@@ -12,7 +15,7 @@ async function main() {
   }
 
   try {
-    console.log('🔧 Setting up PostgreSQL database.. .\n');
+    console.log('🔧 Setting up PostgreSQL database...\n');
     await runMigrations(databaseUrl);
     console.log('\n✅ Database setup completed successfully!');
     process.exit(0);

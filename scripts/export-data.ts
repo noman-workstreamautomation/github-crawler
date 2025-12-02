@@ -5,7 +5,10 @@ import { PostgresRepositoryStore } from '../src/infrastructure/database/Postgres
 
 dotenv.config();
 
-async function main() {
+/**
+ * Script to export crawled data to CSV format.
+ */
+async function main(): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL;
 
   if (!databaseUrl) {
@@ -25,32 +28,45 @@ async function main() {
       process.exit(0);
     }
 
-    // Create output directory if it doesn't exist
     const outputDir = path.join(process.cwd(), 'output');
-    if (!fs.existsSync(outputDir)) {
-      fs.mkdirSync(outputDir, { recursive: true });
-    }
+    ensureDirectoryExists(outputDir);
 
-    // Generate CSV
     const csvPath = path.join(outputDir, 'data.csv');
-    const headers = 'id,name,owner,stars,created_at,updated_at,last_crawled_at\n';
+    const csvContent = generateCSV(repositories);
     
-    const rows = repositories.map(repo => 
-      `${repo. databaseId},"${repo.name}","${repo.owner}",${repo.stars},${repo. createdAt. toISOString()},${repo.updatedAt.toISOString()},${repo.lastCrawledAt. toISOString()}`
-    ).join('\n');
+    fs.writeFileSync(csvPath, csvContent);
 
-    fs.writeFileSync(csvPath, headers + rows);
+    const fileSizeKB = (fs.statSync(csvPath).size / 1024).toFixed(2);
+    console.log(`✅ Exported ${repositories.length.toLocaleString()} repositories to: ${csvPath}`);
+    console.log(`📊 File size: ${fileSizeKB} KB\n`);
 
-    console.log(`✅ Exported ${repositories.length. toLocaleString()} repositories to: ${csvPath}`);
-    console.log(`📊 File size: ${(fs.statSync(csvPath).size / 1024). toFixed(2)} KB\n`);
-    
     process.exit(0);
   } catch (error) {
     console.error('❌ Export failed:', error);
-    process. exit(1);
+    process.exit(1);
   } finally {
     await repositoryStore.close();
   }
+}
+
+function ensureDirectoryExists(dir: string): void {
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+}
+
+function generateCSV(repositories: any[]): string {
+  const headers = 'id,name,owner,stars,created_at,updated_at,last_crawled_at\n';
+  
+  const rows = repositories.map(repo =>
+    `${repo. databaseId},"${escapeCsvField(repo.name)}","${escapeCsvField(repo.owner)}",${repo.stars},${repo. createdAt.toISOString()},${repo.updatedAt.toISOString()},${repo.lastCrawledAt. toISOString()}`
+  ).join('\n');
+
+  return headers + rows;
+}
+
+function escapeCsvField(field: string): string {
+  return field.replace(/"/g, '""');
 }
 
 main();
